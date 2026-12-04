@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rekapitulasi Absensi Karyawan Harian</title>
+  <style>
+    :root {
+      --navy-900: #102a5c;
+      --navy-800: #1b3a75;
+      --navy-700: #254b94;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-500: #64748b;
+      --slate-700: #334155;
+      --slate-900: #0f172a;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --orange-600: #ea580c;
+      --col-no-w: 48px;
+      --col-nama-w: 210px;
+      --col-bagian-w: 150px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+      width: 100%;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--slate-100);
+      color: var(--slate-900);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Header Bar */
+    .topbar {
+      background: linear-gradient(135deg, var(--navy-900), var(--navy-800));
+      color: #ffffff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+      z-index: 30;
+    }
+
+    .title-block h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      line-height: 1.2;
+    }
+
+    .title-block p {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+
+    .kpi-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 6px 14px;
+      min-width: 118px;
+      text-align: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 2px;
+      color: #ffffff;
+    }
+
+    .kpi-value.lembur {
+      color: #fdba74;
+    }
+
+    /* Filter & Action Toolbar */
+    .toolbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--slate-200);
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 25;
+    }
+
+    .filters-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .field select,
+    .field input {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--slate-300);
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--slate-900);
+      background: #ffffff;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .field select:focus,
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .field input[type="search"] {
+      min-width: 200px;
+    }
+
+    .actions-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1px solid var(--slate-300);
+      background: #ffffff;
+      color: var(--slate-700);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn:hover {
+      background: var(--slate-50);
+      border-color: var(--slate-500);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Main Table Viewport */
+    .table-container {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      background: #ffffff;
+    }
+
+    table.attendance-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: max-content;
+      min-width: 100%;
+      font-size: 12px;
+    }
+
+    .attendance-table th,
+    .attendance-table td {
+      border-right: 1px solid var(--slate-200);
+      border-bottom: 1px solid var(--slate-200);
+      padding: 6px 8px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    /* Sticky Header Rows */
+    .attendance-table thead tr.row-group th {
+      position: sticky;
+      top: 0;
+      height: 32px;
+      background: var(--navy-900);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      z-index: 15;
+      border-right: 1px solid rgba(255, 255, 255, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .attendance-table thead tr.row-sub th {
+      position: sticky;
+      top: 32px;
+      height: 30px;
+      background: var(--navy-800);
+      color: #e2e8f0;
+      font-weight: 600;
+      font-size: 11px;
+      z-index: 15;
+      border-right: 1px solid rgba(255, 255, 255, 0.18);
+      border-bottom: 2px solid var(--navy-900);
+    }
+
+    /* Sticky Left Columns (No, Nama, Bagian) */
+    .col-no {
+      position: sticky;
+      left: 0;
+      width: var(--col-no-w);
+      min-width: var(--col-no-w);
+      max-width: var(--col-no-w);
+      z-index: 10;
+      background: #ffffff;
+    }
+
+    .col-nama {
+      position: sticky;
+      left: var(--col-no-w);
+      width: var(--col-nama-w);
+      min-width: var(--col-nama-w);
+      max-width: var(--col-nama-w);
+      text-align: left !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 10;
+      background: #ffffff;
+      font-weight: 500;
+    }
+
+    .col-bagian {
+      position: sticky;
+      left: calc(var(--col-no-w) + var(--col-nama-w));
+      width: var(--col-bagian-w);
+      min-width: var(--col-bagian-w);
+      max-width: var(--col-bagian-w);
+      text-align: left !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 10;
+      background: #ffffff;
+      color: var(--slate-700);
+      font-size: 11px;
+      box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Top-left corner cells must stay above both sticky headers and sticky columns */
+    .attendance-table thead th.sticky-corner {
+      z-index: 25 !important;
+    }
+
+    .attendance-table thead th.sticky-group-info {
+      position: sticky;
+      left: 0;
+      z-index: 25 !important;
+      box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.25);
+    }
+
+    .attendance-table tbody tr:nth-child(even) td.col-no,
+    .attendance-table tbody tr:nth-child(even) td.col-nama,
+    .attendance-table tbody tr:nth-child(even) td.col-bagian {
+      background: var(--slate-50);
+    }
+
+    .attendance-table tbody tr:hover td {
+      filter: brightness(0.96);
+    }
+
+    .emp-name-link {
+      color: var(--navy-800);
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-block;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.15s;
+    }
+
+    .emp-name-link:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    /* Employee Detail Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 760px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+      overflow: hidden;
+      animation: modalIn 0.16s ease-out;
+    }
+
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .modal-header {
+      background: linear-gradient(135deg, var(--navy-900), var(--navy-800));
+      color: #ffffff;
+      padding: 16px 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-header h2 {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .modal-meta {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .modal-badge {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.12);
+      border: none;
+      color: #ffffff;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: var(--slate-50);
+      text-align: center;
+    }
+
+    .stat-box .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .stat-box .stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--slate-900);
+    }
+
+    .stat-box .stat-sub {
+      font-size: 11px;
+      color: var(--slate-500);
+      margin-top: 2px;
+    }
+
+    .stat-box.hadir {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
+    .stat-box.hadir .stat-val {
+      color: #15803d;
+    }
+
+    .stat-box.lembur {
+      background: #fff7ed;
+      border-color: #fed7aa;
+    }
+
+    .stat-box.lembur .stat-val {
+      color: #c2410c;
+    }
+
+    .stat-box.izin {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .stat-box.izin .stat-val {
+      color: #1d4ed8;
+    }
+
+    .stat-box.sakit {
+      background: #fefce8;
+      border-color: #fef08a;
+    }
+
+    .stat-box.sakit .stat-val {
+      color: #a16207;
+    }
+
+    .stat-box.alpha {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .stat-box.alpha .stat-val {
+      color: #b91c1c;
+    }
+
+    .stat-box.telat {
+      background: #faf5ff;
+      border-color: #e9d5ff;
+    }
+
+    .stat-box.telat .stat-val {
+      color: #7e22ce;
+    }
+
+    .detail-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate-700);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+    }
+
+    .detail-table-wrap {
+      border: 1px solid var(--slate-200);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    .detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .detail-table th {
+      background: var(--slate-100);
+      color: var(--slate-700);
+      font-weight: 600;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--slate-200);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .detail-table th:first-child,
+    .detail-table td:first-child {
+      text-align: left;
+    }
+
+    .detail-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--slate-100);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .detail-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .pill-hadir {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .pill-lembur {
+      background: #ffedd5;
+      color: #9a3412;
+    }
+
+    .pill-izin {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .pill-sakit {
+      background: #fef9c3;
+      color: #854d0e;
+    }
+
+    .pill-alpha {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .pill-lain {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--slate-200);
+      background: var(--slate-50);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .attendance-table tbody td.data-cell {
+      min-width: 52px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .day-divider {
+      border-left: 2px solid var(--slate-300) !important;
+    }
+
+    /* Footer Status Bar */
+    .statusbar {
+      background: #ffffff;
+      border-top: 1px solid var(--slate-200);
+      padding: 7px 20px;
+      font-size: 11px;
+      color: var(--slate-500);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    /* Loading Overlay */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.82);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+
+    .loading-overlay.hidden {
+      display: none;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid var(--slate-200);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .error-banner {
+      margin: 20px;
+      padding: 14px 18px;
+      border-radius: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      font-size: 13px;
+      display: none;
+    }
+
+    /* Mobile adjustments */
+    @media (max-width: 768px) {
+      :root {
+        --col-no-w: 38px;
+        --col-nama-w: 150px;
+        --col-bagian-w: 110px;
+      }
+
+      .topbar {
+        padding: 10px 14px;
+      }
+
+      .toolbar {
+        padding: 10px 14px;
+      }
+
+      .field input[type="search"] {
+        min-width: 150px;
+      }
+    }
+
+    /* Print / Save PDF Styling */
+    @media print {
+      @page {
+        size: landscape;
+        margin: 8mm;
+      }
+
+      html,
+      body,
+      .app-shell,
+      .table-container {
+        height: auto !important;
+        overflow: visible !important;
+      }
+
+      .toolbar,
+      .statusbar,
+      .loading-overlay,
+      .modal-backdrop {
+        display: none !important;
+      }
+
+      .topbar {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .attendance-table {
+        font-size: 9px;
+      }
+
+      .attendance-table th,
+      .attendance-table td {
+        padding: 3px 4px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .col-no,
+      .col-nama,
+      .col-bagian,
+      .attendance-table thead tr.row-group th,
+      .attendance-table thead tr.row-sub th {
+        position: static !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loadingText" style="font-size: 13px; font-weight: 600; color: #334155;">
+      Memuat data absensi dari Google Sheets...
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header & KPI -->
+    <header class="topbar">
+      <div class="title-block">
+        <h1 id="pageTitle">REKAPITULASI ABSENSI KARYAWAN HARIAN</h1>
+        <p id="pageSubtitle">Memuat informasi periode...</p>
+      </div>
+      <div class="kpi-group">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Karyawan</div>
+          <div id="kpiKaryawan" class="kpi-value">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Lembur</div>
+          <div id="kpiLembur" class="kpi-value lembur">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Rata-Rata Hadir</div>
+          <div id="kpiHadir" class="kpi-value">-</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toolbar Filter -->
+    <section class="toolbar">
+      <div class="filters-left">
+        <div class="field">
+          <label for="filterBulan">Bulan</label>
+          <select id="filterBulan" onchange="onPeriodFilterChange()"></select>
+        </div>
+        <div class="field">
+          <label for="filterTahun">Tahun</label>
+          <select id="filterTahun" onchange="onPeriodFilterChange()"></select>
+        </div>
+        <div class="field">
+          <label for="filterMinggu">Minggu</label>
+          <select id="filterMinggu" onchange="onPeriodFilterChange()"></select>
+        </div>
+        <div class="field">
+          <label for="filterBagian">Bagian</label>
+          <select id="filterBagian" onchange="renderTableBody()">
+            <option value="">Semua Bagian</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="searchNama">Cari Karyawan</label>
+          <input id="searchNama" type="search" placeholder="Ketik nama / bagian..." oninput="renderTableBody()" />
+        </div>
+      </div>
+
+      <div class="actions-right">
+        <button class="btn" onclick="loadData()" title="Muat ulang data terbaru">
+          &#x21bb; Refresh
+        </button>
+        <button class="btn btn-primary" onclick="window.print()" title="Cetak atau Simpan ke PDF">
+          &#x1F5A8; Cetak / PDF
+        </button>
+      </div>
+    </section>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <!-- Tabel Full-Page -->
+    <main class="table-container">
+      <table id="attendanceTable" class="attendance-table">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </main>
+
+    <!-- Footer Info -->
+    <footer class="statusbar">
+      <div id="rowCounter">Menampilkan 0 karyawan</div>
+      <div>Klik <strong>Nama Karyawan</strong> untuk melihat ringkasan Hadir, Lembur, Izin, Sakit, Alpha &amp; Terlambat
+      </div>
+      <div id="lastUpdated">Terakhir diperbarui: -</div>
+    </footer>
+  </div>
+
+  <!-- Modal Ringkasan Karyawan -->
+  <div id="employeeModal" class="modal-backdrop hidden" onclick="onModalBackdropClick(event)">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalEmpName">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalEmpName">-</h2>
+          <div class="modal-meta">
+            <span id="modalEmpNo" class="modal-badge">No. -</span>
+            <span id="modalEmpBagian" class="modal-badge">-</span>
+            <span id="modalPeriodText">-</span>
+          </div>
+        </div>
+        <button class="modal-close" onclick="closeEmployeeModal()" title="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="modalSummaryGrid" class="summary-grid"></div>
+        <div>
+          <div class="detail-section-title">Rincian Harian</div>
+          <div class="detail-table-wrap">
+            <table class="detail-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Status</th>
+                  <th>CIN</th>
+                  <th>COT</th>
+                  <th>SH</th>
+                  <th>LPP</th>
+                  <th>LPS</th>
+                  <th>TL (mnt)</th>
+                </tr>
+              </thead>
+              <tbody id="modalDailyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeEmployeeModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Web App URL Google Apps Script (API JSON)
+    const API_URL = 'https://script.google.com/macros/s/AKfycbx1NGhUePSGj7FM0hnM2aqN4-EYy3P0TO-mPH0u2Zw7lGzkpGJOdpVy7ynvnLWHzi_a/exec';
+
+    let currentData = null;
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setLoading(show, message) {
+      const overlay = document.getElementById('loadingOverlay');
+      const text = document.getElementById('loadingText');
+      if (message) text.textContent = message;
+      overlay.classList.toggle('hidden', !show);
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorBanner');
+      if (!msg) {
+        el.style.display = 'none';
+        el.textContent = '';
+      } else {
+        el.style.display = 'block';
+        el.textContent = msg;
+      }
+    }
+
+    function populateSelect(selectId, options, selectedValue) {
+      const sel = document.getElementById(selectId);
+      const list = Array.isArray(options) ? options.slice() : [];
+      if (selectedValue && list.indexOf(selectedValue) === -1) {
+        list.unshift(selectedValue);
+      }
+      if (list.length === 0) {
+        sel.innerHTML = '<option value="">-</option>';
+        sel.disabled = true;
+        return;
+      }
+      sel.disabled = false;
+      sel.innerHTML = list
+        .map(opt => {
+          const isSelected = String(opt) === String(selectedValue) ? ' selected' : '';
+          return '<option value="' + escapeHtml(opt) + '"' + isSelected + '>' + escapeHtml(opt) + '</option>';
+        })
+        .join('');
+    }
+
+    function populateBagianFilter(bagianList) {
+      const sel = document.getElementById('filterBagian');
+      const prevVal = sel.value;
+      let html = '<option value="">Semua Bagian</option>';
+      (bagianList || []).forEach(b => {
+        const selected = b === prevVal ? ' selected' : '';
+        html += '<option value="' + escapeHtml(b) + '"' + selected + '>' + escapeHtml(b) + '</option>';
+      });
+      sel.innerHTML = html;
+    }
+
+    function renderAll(data) {
+      if (!data || data.error) {
+        showError((data && data.error) || 'Gagal memuat data absensi.');
+        return;
+      }
+      showError('');
+      currentData = data;
+
+      document.getElementById('pageTitle').textContent = data.title || 'REKAPITULASI ABSENSI KARYAWAN HARIAN';
+      document.getElementById('pageSubtitle').textContent = data.subtitle || '';
+      document.getElementById('kpiKaryawan').textContent = data.summary.totalKaryawan.value || '-';
+      document.getElementById('kpiLembur').textContent = data.summary.totalLembur.value || '-';
+      document.getElementById('kpiHadir').textContent = data.summary.rataRataHadir.value || '-';
+      document.getElementById('lastUpdated').textContent = 'Terakhir diperbarui: ' + (data.updatedAt || '-');
+
+      populateSelect('filterBulan', data.filters.bulan.options, data.filters.bulan.value);
+      populateSelect('filterTahun', data.filters.tahun.options, data.filters.tahun.value);
+      populateSelect('filterMinggu', data.filters.minggu.options, data.filters.minggu.value);
+      populateBagianFilter(data.bagianList);
+
+      renderTableHead(data.dayGroups);
+      renderTableBody();
+    }
+
+    function renderTableHead(dayGroups) {
+      let row1 = '<tr class="row-group">';
+      row1 += '<th colspan="3" class="sticky-group-info">INFORMASI KARYAWAN</th>';
+      dayGroups.forEach(group => {
+        row1 += '<th colspan="' + group.subCols.length + '" class="day-divider">' + escapeHtml(group.title) + '</th>';
+      });
+      row1 += '</tr>';
+
+      let row2 = '<tr class="row-sub">';
+      row2 += '<th class="col-no sticky-corner">No</th>';
+      row2 += '<th class="col-nama sticky-corner">Nama Karyawan</th>';
+      row2 += '<th class="col-bagian sticky-corner">Bagian</th>';
+
+      dayGroups.forEach(group => {
+        group.subCols.forEach((sc, idx) => {
+          const dividerClass = idx === 0 ? ' day-divider' : '';
+          row2 += '<th class="' + dividerClass + '">' + escapeHtml(sc.label) + '</th>';
+        });
+      });
+      row2 += '</tr>';
+
+      document.getElementById('tableHead').innerHTML = row1 + row2;
+    }
+
+    function renderTableBody() {
+      if (!currentData) return;
+
+      const bagianFilter = document.getElementById('filterBagian').value.trim().toLowerCase();
+      const keyword = document.getElementById('searchNama').value.trim().toLowerCase();
+
+      // Hitung indeks awal tiap grup hari untuk garis pembatas antar hari
+      const dayStartIndices = {};
+      let cursor = 0;
+      currentData.dayGroups.forEach(g => {
+        dayStartIndices[cursor] = true;
+        cursor += g.subCols.length;
+      });
+
+      const filteredRows = currentData.rows
+        .map((row, origIdx) => ({ row: row, origIdx: origIdx }))
+        .filter(item => {
+          const row = item.row;
+          if (bagianFilter && row.bagian.toLowerCase() !== bagianFilter) return false;
+          if (keyword) {
+            const matchNama = row.nama.toLowerCase().indexOf(keyword) !== -1;
+            const matchBagian = row.bagian.toLowerCase().indexOf(keyword) !== -1;
+            if (!matchNama && !matchBagian) return false;
+          }
+          return true;
+        });
+
+      if (filteredRows.length === 0) {
+        const totalCols = 3 + cursor;
+        document.getElementById('tableBody').innerHTML =
+          '<tr><td colspan="' + totalCols + '" style="padding: 28px; color: #64748b; text-align: center;">Tidak ada data karyawan yang sesuai filter.</td></tr>';
+      } else {
+        const htmlRows = filteredRows.map(item => {
+          const row = item.row;
+          let tr = '<tr>';
+          tr += '<td class="col-no">' + escapeHtml(row.no) + '</td>';
+          tr += '<td class="col-nama" title="Klik untuk lihat ringkasan: ' + escapeHtml(row.nama) + '">'
+            + '<span class="emp-name-link" onclick="openEmployeeModal(' + item.origIdx + ')">' + escapeHtml(row.nama) + '</span>'
+            + '</td>';
+          tr += '<td class="col-bagian" title="' + escapeHtml(row.bagian) + '">' + escapeHtml(row.bagian) + '</td>';
+
+          row.cells.forEach((cell, idx) => {
+            const dividerClass = dayStartIndices[idx] ? ' day-divider' : '';
+            const isDefaultWhite = !cell.bg || cell.bg.toLowerCase() === '#ffffff';
+            const styleParts = [];
+            if (!isDefaultWhite) styleParts.push('background-color:' + cell.bg);
+            if (cell.fg) styleParts.push('color:' + cell.fg);
+            const styleAttr = styleParts.length ? ' style="' + styleParts.join(';') + '"' : '';
+            tr += '<td class="data-cell' + dividerClass + '"' + styleAttr + '>' + escapeHtml(cell.v || '-') + '</td>';
+          });
+
+          tr += '</tr>';
+          return tr;
+        });
+
+        document.getElementById('tableBody').innerHTML = htmlRows.join('');
+      }
+
+      document.getElementById('rowCounter').textContent =
+        'Menampilkan ' + filteredRows.length + ' dari ' + currentData.rows.length + ' karyawan';
+    }
+
+    function isFilledValue(val) {
+      const s = String(val || '').trim();
+      return s !== '' && s !== '-' && s !== '0' && s !== '00:00';
+    }
+
+    function parseNumIndo(val) {
+      const s = String(val || '').trim().replace(',', '.');
+      if (!s || isNaN(s)) return null;
+      return parseFloat(s);
+    }
+
+    function formatNumIndo(num) {
+      if (Math.abs(num - Math.round(num)) < 0.001) return String(Math.round(num));
+      return num.toFixed(1).replace('.', ',');
+    }
+
+    function openEmployeeModal(origIdx) {
+      if (!currentData || !currentData.rows[origIdx]) return;
+      const row = currentData.rows[origIdx];
+
+      let hadirHari = 0;
+      let totalSH = 0;
+      let lemburHari = 0;
+      let izinHari = 0;
+      let sakitHari = 0;
+      let alphaHari = 0;
+      let cutiHari = 0;
+      let lainnyaMap = {};
+      let telatKali = 0;
+      let telatMenit = 0;
+      let liburHari = 0;
+
+      const dailyDetails = [];
+      let cellCursor = 0;
+
+      currentData.dayGroups.forEach(group => {
+        const dayVals = { LPP: '-', CIN: '-', COT: '-', SH: '-', LPS: '-', TL: '-' };
+        group.subCols.forEach(sc => {
+          const cellObj = row.cells[cellCursor] || { v: '' };
+          const key = String(sc.label || '').trim().toUpperCase();
+          dayVals[key] = String(cellObj.v || '').trim() || '-';
+          cellCursor++;
+        });
+
+        const shRaw = dayVals.SH === '-' ? '' : dayVals.SH;
+        const shUpper = shRaw.toUpperCase();
+        const shNum = parseNumIndo(shRaw);
+        const hasCheckInOrOut = isFilledValue(dayVals.CIN) || isFilledValue(dayVals.COT);
+        const hasLembur = isFilledValue(dayVals.LPS) || isFilledValue(dayVals.LPP);
+        const tlNum = parseNumIndo(dayVals.TL);
+
+        let statusText = 'Libur / -';
+        let statusClass = 'pill-lain';
+
+        if (shNum !== null && shNum > 0) {
+          hadirHari++;
+          totalSH += shNum;
+          statusText = hasLembur ? 'Hadir + Lembur' : 'Hadir';
+          statusClass = hasLembur ? 'pill-lembur' : 'pill-hadir';
+        } else if (shUpper === 'I' || shUpper === 'IZIN') {
+          izinHari++;
+          statusText = 'Izin';
+          statusClass = 'pill-izin';
+        } else if (shUpper === 'S' || shUpper === 'SAKIT') {
+          sakitHari++;
+          statusText = 'Sakit';
+          statusClass = 'pill-sakit';
+        } else if (shUpper === 'A' || shUpper === 'ALPHA' || shUpper === 'ALPA') {
+          alphaHari++;
+          statusText = 'Alpha';
+          statusClass = 'pill-alpha';
+        } else if (shUpper === 'C' || shUpper === 'CUTI') {
+          cutiHari++;
+          statusText = 'Cuti';
+          statusClass = 'pill-izin';
+        } else if (shUpper && shUpper !== '0' && shUpper !== 'OFF') {
+          lainnyaMap[shUpper] = (lainnyaMap[shUpper] || 0) + 1;
+          statusText = shRaw;
+          statusClass = 'pill-lain';
+        } else if (hasCheckInOrOut) {
+          hadirHari++;
+          statusText = hasLembur ? 'Hadir + Lembur' : 'Hadir';
+          statusClass = hasLembur ? 'pill-lembur' : 'pill-hadir';
+        } else {
+          liburHari++;
+        }
+
+        if (hasLembur) {
+          lemburHari++;
+        }
+
+        if (tlNum !== null && tlNum > 0) {
+          telatKali++;
+          telatMenit += tlNum;
+        }
+
+        dailyDetails.push({
+          tanggal: group.title,
+          statusText: statusText,
+          statusClass: statusClass,
+          vals: dayVals
+        });
+      });
+
+      document.getElementById('modalEmpName').textContent = row.nama || '-';
+      document.getElementById('modalEmpNo').textContent = 'No. ' + (row.no || '-');
+      document.getElementById('modalEmpBagian').textContent = row.bagian || '-';
+      document.getElementById('modalPeriodText').textContent = currentData.subtitle || '';
+
+      const lainnyaEntries = Object.keys(lainnyaMap).map(k => k + ': ' + lainnyaMap[k]);
+      const cards = [
+        { cls: 'hadir', label: 'Hadir', val: hadirHari + ' Hari', sub: 'Total SH: ' + formatNumIndo(totalSH) },
+        { cls: 'lembur', label: 'Lembur', val: lemburHari + ' Hari', sub: 'Berdasarkan LPS / LPP' },
+        { cls: 'izin', label: 'Izin (I)', val: izinHari + ' Hari', sub: cutiHari > 0 ? ('Cuti: ' + cutiHari + ' Hari') : 'Tidak masuk izin' },
+        { cls: 'sakit', label: 'Sakit (S)', val: sakitHari + ' Hari', sub: 'Keterangan sakit' },
+        { cls: 'alpha', label: 'Alpha (A)', val: alphaHari + ' Hari', sub: 'Tanpa keterangan' },
+        { cls: 'telat', label: 'Terlambat', val: telatKali + ' Kali', sub: 'Total ' + formatNumIndo(telatMenit) + ' menit' }
+      ];
+
+      if (lainnyaEntries.length > 0) {
+        cards.push({
+          cls: '',
+          label: 'Lainnya',
+          val: lainnyaEntries.length + ' Kode',
+          sub: lainnyaEntries.join(', ')
+        });
+      }
+
+      document.getElementById('modalSummaryGrid').innerHTML = cards.map(c =>
+        '<div class="stat-box ' + c.cls + '">'
+        + '<div class="stat-label">' + escapeHtml(c.label) + '</div>'
+        + '<div class="stat-val">' + escapeHtml(c.val) + '</div>'
+        + '<div class="stat-sub">' + escapeHtml(c.sub) + '</div>'
+        + '</div>'
+      ).join('');
+
+      document.getElementById('modalDailyBody').innerHTML = dailyDetails.map(d =>
+        '<tr>'
+        + '<td style="font-weight:600;">' + escapeHtml(d.tanggal) + '</td>'
+        + '<td><span class="status-pill ' + d.statusClass + '">' + escapeHtml(d.statusText) + '</span></td>'
+        + '<td>' + escapeHtml(d.vals.CIN) + '</td>'
+        + '<td>' + escapeHtml(d.vals.COT) + '</td>'
+        + '<td>' + escapeHtml(d.vals.SH) + '</td>'
+        + '<td>' + escapeHtml(d.vals.LPP) + '</td>'
+        + '<td>' + escapeHtml(d.vals.LPS) + '</td>'
+        + '<td>' + escapeHtml(d.vals.TL) + '</td>'
+        + '</tr>'
+      ).join('');
+
+      document.getElementById('employeeModal').classList.remove('hidden');
+    }
+
+    function closeEmployeeModal() {
+      document.getElementById('employeeModal').classList.add('hidden');
+    }
+
+    function onModalBackdropClick(event) {
+      if (event.target && event.target.id === 'employeeModal') {
+        closeEmployeeModal();
+      }
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeEmployeeModal();
+    });
+
+    function fetchJsonp(baseUrl, paramsObj) {
+      return new Promise(function (resolve, reject) {
+        const cbName = '__absenCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const params = new URLSearchParams(paramsObj);
+        params.set('callback', cbName);
+        const separator = baseUrl.indexOf('?') === -1 ? '?' : '&';
+        const script = document.createElement('script');
+        let finished = false;
+
+        const cleanup = function () {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        };
+
+        const timer = setTimeout(function () {
+          if (finished) return;
+          finished = true;
+          cleanup();
+          reject(new Error('Timeout (JSONP). Pastikan Code.gs terbaru sudah di-deploy sebagai New version.'));
+        }, 20000);
+
+        window[cbName] = function (data) {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = function () {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('Gagal memuat script API. Pastikan Code.gs terbaru sudah di-deploy sebagai New version dengan akses "Anyone".'));
+        };
+
+        script.src = baseUrl + separator + params.toString();
+        document.body.appendChild(script);
+      });
+    }
+
+    function loadData(filterParams) {
+      setLoading(true, filterParams ? 'Memperbarui periode absensi...' : 'Memuat data absensi dari Google Sheets...');
+
+      // Mode 1: Berjalan langsung di dalam Google Apps Script Web App
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (data) {
+            setLoading(false);
+            renderAll(data);
+          })
+          .withFailureHandler(function (err) {
+            setLoading(false);
+            showError('Terjadi kesalahan: ' + (err && err.message ? err.message : err));
+          })
+          .getAttendanceData(filterParams || null);
+        return;
+      }
+
+      // Mode 2: Halaman Web Standalone (index.html dibuka langsung / di-hosting)
+      const paramsObj = { api: '1' };
+      if (filterParams) {
+        if (filterParams.bulan) paramsObj.bulan = filterParams.bulan;
+        if (filterParams.tahun) paramsObj.tahun = filterParams.tahun;
+        if (filterParams.minggu) paramsObj.minggu = filterParams.minggu;
+      }
+
+      const params = new URLSearchParams(paramsObj);
+      const separator = API_URL.indexOf('?') === -1 ? '?' : '&';
+      const url = API_URL + separator + params.toString();
+
+      fetch(url, { method: 'GET', redirect: 'follow' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .catch(function () {
+          // Fallback otomatis ke JSONP jika dibuka langsung lewat file:// atau terkena CORS
+          return fetchJsonp(API_URL, paramsObj);
+        })
+        .then(function (data) {
+          setLoading(false);
+          renderAll(data);
+        })
+        .catch(function (err) {
+          setLoading(false);
+          showError(
+            'Gagal mengambil data dari Apps Script: ' + (err && err.message ? err.message : err) +
+            ' — Cek: di Apps Script, salin ulang Code.gs → Deploy → Manage deployments → Edit → pilih "New version" → Deploy.'
+          );
+        });
+    }
+
+    function onPeriodFilterChange() {
+      const bulan = document.getElementById('filterBulan').value;
+      const tahun = document.getElementById('filterTahun').value;
+      const minggu = document.getElementById('filterMinggu').value;
+      loadData({ bulan: bulan, tahun: tahun, minggu: minggu });
+    }
+
+    // Muat data otomatis saat halaman dibuka
+    window.addEventListener('DOMContentLoaded', function () {
+      loadData();
+    });
+  </script>
+</body>
+
+</html>
