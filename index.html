@@ -362,7 +362,7 @@
       background: #ffffff;
       border-radius: 12px;
       width: 100%;
-      max-width: 760px;
+      max-width: 940px;
       max-height: 88vh;
       display: flex;
       flex-direction: column;
@@ -532,13 +532,64 @@
       color: #7e22ce;
     }
 
+    .detail-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      margin-bottom: 8px;
+    }
+
     .detail-section-title {
       font-size: 12px;
       font-weight: 700;
       color: var(--slate-700);
       text-transform: uppercase;
       letter-spacing: 0.4px;
-      margin-bottom: 6px;
+      margin-bottom: 0;
+    }
+
+    .lembur-rule-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--slate-500);
+    }
+
+    .lembur-rule-chip {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #9a3412;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 10.5px;
+      white-space: nowrap;
+    }
+
+    .lembur-round-chip {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 10.5px;
+      white-space: nowrap;
+    }
+
+    .lembur-info-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 8px;
     }
 
     .detail-table-wrap {
@@ -575,8 +626,54 @@
       white-space: nowrap;
     }
 
-    .detail-table tr:last-child td {
+    .detail-table tbody tr:last-child td {
       border-bottom: none;
+    }
+
+    .detail-table tfoot td {
+      background: var(--slate-100);
+      border-top: 2px solid var(--slate-300);
+      border-bottom: none;
+      font-weight: 700;
+      color: var(--slate-900);
+      padding: 8px;
+    }
+
+    .detail-table td.col-ot-calc {
+      text-align: left;
+      white-space: normal;
+      min-width: 170px;
+      line-height: 1.35;
+      color: var(--slate-700);
+      font-size: 11.5px;
+    }
+
+    .ot-calc-line + .ot-calc-line {
+      margin-top: 3px;
+    }
+
+    .ot-round-tag {
+      display: inline-block;
+      background: #ffedd5;
+      color: #9a3412;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .ot-total-badge {
+      display: inline-block;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #c2410c;
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
     }
 
     .status-pill {
@@ -868,7 +965,10 @@
       <div class="modal-body">
         <div id="modalSummaryGrid" class="summary-grid"></div>
         <div>
-          <div class="detail-section-title">Rincian Harian</div>
+          <div class="detail-header-row">
+            <div class="detail-section-title">Rincian Harian</div>
+          </div>
+          <div id="modalLemburRuleInfo" class="lembur-info-box"></div>
           <div class="detail-table-wrap">
             <table class="detail-table">
               <thead>
@@ -880,10 +980,13 @@
                   <th>SH</th>
                   <th>LPP</th>
                   <th>LPS</th>
+                  <th>Hitungan Lembur</th>
+                  <th>Jam Lembur</th>
                   <th>TL (mnt)</th>
                 </tr>
               </thead>
               <tbody id="modalDailyBody"></tbody>
+              <tfoot id="modalDailyFoot"></tfoot>
             </table>
           </div>
         </div>
@@ -899,6 +1002,7 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbx1NGhUePSGj7FM0hnM2aqN4-EYy3P0TO-mPH0u2Zw7lGzkpGJOdpVy7ynvnLWHzi_a/exec';
 
     let currentData = null;
+    let activeModalEmpIdx = null;
 
     function escapeHtml(str) {
       return String(str == null ? '' : str)
@@ -1081,16 +1185,296 @@
 
     function formatNumIndo(num) {
       if (Math.abs(num - Math.round(num)) < 0.001) return String(Math.round(num));
-      return num.toFixed(1).replace('.', ',');
+      const rounded = Math.round(num * 100) / 100;
+      return String(rounded).replace('.', ',');
     }
 
-    function openEmployeeModal(origIdx) {
+    function parseTimeMinutes(val) {
+      if (!isFilledValue(val)) return null;
+      const s = String(val).trim();
+      const m = s.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(AM|PM)?$/i);
+      if (!m) return null;
+      let hh = parseInt(m[1], 10);
+      const mm = parseInt(m[2], 10);
+      const ampm = m[4] ? m[4].toUpperCase() : '';
+      if (ampm === 'PM' && hh < 12) hh += 12;
+      if (ampm === 'AM' && hh === 12) hh = 0;
+      if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+      return hh * 60 + mm;
+    }
+
+    function formatClockMin(totalMin) {
+      const mod = ((totalMin % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(mod / 60)).padStart(2, '0');
+      const mm = String(mod % 60).padStart(2, '0');
+      return hh + ':' + mm;
+    }
+
+    function normalizeLemburRules(rawRules) {
+      const rules = Array.isArray(rawRules) ? rawRules : [];
+
+      let baseStartMin = null;
+      let prevEndMin = 0;
+      const normalized = [];
+
+      rules.forEach(r => {
+        const sParts = String(r.start || '').split(/[:.]/);
+        const eParts = String(r.end || '').split(/[:.]/);
+        if (sParts.length < 2 || eParts.length < 2) return;
+
+        let sMin = parseInt(sParts[0], 10) * 60 + parseInt(sParts[1], 10);
+        let eMin = parseInt(eParts[0], 10) * 60 + parseInt(eParts[1], 10);
+        const mult = Number(r.multiplier);
+        if (isNaN(sMin) || isNaN(eMin) || isNaN(mult) || mult < 0) return;
+
+        if (baseStartMin === null) {
+          baseStartMin = sMin;
+        } else {
+          if (sMin < baseStartMin) sMin += 1440;
+          while (sMin < prevEndMin) sMin += 1440;
+        }
+        while (eMin <= sMin) eMin += 1440;
+        prevEndMin = eMin;
+
+        normalized.push({
+          startMin: sMin,
+          endMin: eMin,
+          multiplier: mult,
+          rangeText: r.rangeText || (formatClockMin(sMin) + ' - ' + formatClockMin(eMin))
+        });
+      });
+
+      return normalized;
+    }
+
+    /**
+     * Cari aturan pembulatan menit pada tabel ACUAN (IN / OUT) dari DtJamLembur
+     * - Untuk OUT (LPS / Pulang): jam bulat = H + NILAI (misal 0 -> H:00, 0.5 -> H:30, 1 -> (H+1):00)
+     * - Untuk IN  (LPP / Masuk Pagi): NILAI adalah kredit jam di dalam jam H..(H+1),
+     *   sehingga jam mulai bulat = (H + 1) - NILAI (misal 1 -> H:00, 0.5 -> H:30, 0 -> (H+1):00)
+     */
+    function applyMinuteRounding(totalMinOnTimeline, acuanType, roundingRules) {
+      const hourFloor = Math.floor(totalMinOnTimeline / 60);
+      const minute = ((totalMinOnTimeline % 60) + 60) % 60;
+      const list = Array.isArray(roundingRules)
+        ? roundingRules.filter(r => String(r.type || '').toUpperCase() === acuanType)
+        : [];
+
+      if (list.length === 0) {
+        return { roundedMin: totalMinOnTimeline, rule: null };
+      }
+
+      const matches = list.filter(r => minute >= r.minMinute && minute <= r.maxMinute);
+      let matched = null;
+      if (matches.length === 1) {
+        matched = matches[0];
+      } else if (matches.length > 1) {
+        // Jika batas menit di sheet beririsan (misal 15 atau 45), utamakan Setengah
+        matched = matches.find(r => /setengah/i.test(String(r.pembulatan || ''))) || matches[matches.length - 1];
+      }
+
+      if (!matched) {
+        return { roundedMin: totalMinOnTimeline, rule: null };
+      }
+
+      const nilai = Number(matched.nilai);
+      if (isNaN(nilai)) {
+        return { roundedMin: totalMinOnTimeline, rule: null };
+      }
+
+      let roundedMin;
+      if (acuanType === 'IN') {
+        roundedMin = (hourFloor + 1) * 60 - Math.round(nilai * 60);
+      } else {
+        roundedMin = hourFloor * 60 + Math.round(nilai * 60);
+      }
+
+      return {
+        roundedMin: roundedMin,
+        rule: matched
+      };
+    }
+
+    /**
+     * Hitung Jam Lembur Masuk Pagi (kolom LPP -> acuan IN)
+     * Dihitung dari jam masuk LPP (setelah pembulatan acuan IN) s/d jam 08:00 pagi,
+     * dikalikan pengali lembur awal (baris pertama pada DtJamLembur).
+     */
+    function calculateMorningOvertimeIn(timeStr, normRules, roundingRules) {
+      const rawMin = parseTimeMinutes(timeStr);
+      if (rawMin === null || !normRules || normRules.length === 0) return null;
+
+      const MORNING_END_MIN = 8 * 60; // 08:00 pagi
+      if (rawMin >= MORNING_END_MIN) return null;
+
+      const roundRes = applyMinuteRounding(rawMin, 'IN', roundingRules);
+      const roundedStartMin = roundRes.roundedMin;
+      const roundedLabel = formatClockMin(roundedStartMin);
+      const isRounded = roundedStartMin !== rawMin;
+      const firstMultiplier = normRules[0].multiplier;
+
+      if (roundedStartMin >= MORNING_END_MIN || firstMultiplier <= 0) {
+        return {
+          source: 'LPP (IN)',
+          rawTime: String(timeStr).trim(),
+          roundedLabel: roundedLabel,
+          isRounded: isRounded,
+          roundRule: roundRes.rule,
+          rawHours: 0,
+          totalPoints: 0,
+          tiers: []
+        };
+      }
+
+      const hours = (MORNING_END_MIN - roundedStartMin) / 60;
+      const points = hours * firstMultiplier;
+
+      return {
+        source: 'LPP (IN)',
+        rawTime: String(timeStr).trim(),
+        roundedLabel: roundedLabel,
+        isRounded: isRounded,
+        roundRule: roundRes.rule,
+        rawHours: hours,
+        totalPoints: points,
+        tiers: [{
+          startLabel: roundedLabel,
+          endLabel: formatClockMin(MORNING_END_MIN),
+          hours: hours,
+          multiplier: firstMultiplier,
+          points: points
+        }]
+      };
+    }
+
+    /**
+     * Hitung Jam Lembur Pulang Sore / Malam (kolom LPS -> acuan OUT)
+     * Dibulatkan berdasarkan acuan Out di DtJamLembur, lalu dihitung bertingkat sesuai rentang DtJamLembur.
+     */
+    function calculateEveningOvertimeOut(timeStr, normRules, roundingRules) {
+      const rawMin = parseTimeMinutes(timeStr);
+      if (rawMin === null || !normRules || normRules.length === 0) return null;
+
+      const baseStart = normRules[0].startMin;
+      const maxEnd = normRules[normRules.length - 1].endMin;
+      const isOvernightCheckout = (baseStart >= 720 && rawMin < 720)
+        || (maxEnd > 1440 && rawMin < baseStart && rawMin <= (maxEnd - 1440 + 180));
+      const timelineMin = isOvernightCheckout ? (rawMin + 1440) : rawMin;
+      if (timelineMin < baseStart) return null;
+
+      const roundRes = applyMinuteRounding(timelineMin, 'OUT', roundingRules);
+      const roundedMin = roundRes.roundedMin;
+      const roundedLabel = formatClockMin(roundedMin);
+      const isRounded = roundedMin !== timelineMin;
+
+      if (roundedMin <= baseStart) {
+        return {
+          source: 'LPS (Out)',
+          rawTime: String(timeStr).trim(),
+          roundedLabel: roundedLabel,
+          isRounded: isRounded,
+          roundRule: roundRes.rule,
+          rawHours: 0,
+          totalPoints: 0,
+          tiers: []
+        };
+      }
+
+      const tiers = [];
+      let rawHours = 0;
+      let totalPoints = 0;
+
+      normRules.forEach(rule => {
+        if (roundedMin <= rule.startMin || rule.multiplier <= 0) return;
+        const effectiveEnd = Math.min(roundedMin, rule.endMin);
+        const overlapMin = effectiveEnd - rule.startMin;
+        if (overlapMin <= 0) return;
+
+        const hours = overlapMin / 60;
+        const points = hours * rule.multiplier;
+        rawHours += hours;
+        totalPoints += points;
+
+        tiers.push({
+          startLabel: formatClockMin(rule.startMin),
+          endLabel: formatClockMin(effectiveEnd),
+          hours: hours,
+          multiplier: rule.multiplier,
+          points: points
+        });
+      });
+
+      return {
+        source: 'LPS (Out)',
+        rawTime: String(timeStr).trim(),
+        roundedLabel: roundedLabel,
+        isRounded: isRounded,
+        roundRule: roundRes.rule,
+        rawHours: rawHours,
+        totalPoints: totalPoints,
+        tiers: tiers
+      };
+    }
+
+    function calculateDailyOvertime(dayVals, normRules, roundingRules) {
+      const entries = [];
+      const lppRes = calculateMorningOvertimeIn(dayVals.LPP, normRules, roundingRules);
+      if (lppRes) entries.push(lppRes);
+      const lpsRes = calculateEveningOvertimeOut(dayVals.LPS, normRules, roundingRules);
+      if (lpsRes) entries.push(lpsRes);
+
+      let rawHours = 0;
+      let totalPoints = 0;
+      entries.forEach(e => {
+        rawHours += e.rawHours;
+        totalPoints += e.totalPoints;
+      });
+
+      return {
+        entries: entries,
+        rawHours: rawHours,
+        totalPoints: totalPoints
+      };
+    }
+
+    function renderOvertimeCalcHtml(otInfo) {
+      if (!otInfo || !otInfo.entries || otInfo.entries.length === 0) {
+        return '-';
+      }
+      const multiSource = otInfo.entries.length > 1;
+      return otInfo.entries.map(entry => {
+        const prefix = multiSource ? ('<strong>' + escapeHtml(entry.source) + ':</strong> ') : '';
+        const ruleNote = entry.roundRule
+          ? ('Acuan ' + entry.roundRule.type + ' (' + entry.roundRule.pembulatan + ', nilai ' + formatNumIndo(entry.roundRule.nilai) + '): '
+            + entry.rawTime + ' -> ' + entry.roundedLabel)
+          : (entry.rawTime + ' -> ' + entry.roundedLabel);
+        const roundBadge = '<span class="ot-round-tag" title="' + escapeHtml(ruleNote) + '">&rarr; ' + escapeHtml(entry.roundedLabel) + '</span>';
+
+        if (!entry.tiers || entry.tiers.length === 0) {
+          const ket = entry.roundRule ? ('0j (' + entry.roundRule.pembulatan + ')') : '0j';
+          return '<div class="ot-calc-line">' + prefix + roundBadge + escapeHtml(ket) + '</div>';
+        }
+
+        const tiersText = entry.tiers.map(t =>
+          escapeHtml(t.startLabel + '-' + t.endLabel + ' (' + formatNumIndo(t.hours) + 'j \u00d7 ' + formatNumIndo(t.multiplier) + ')')
+        ).join(' + ');
+        return '<div class="ot-calc-line">' + prefix + roundBadge + tiersText + '</div>';
+      }).join('');
+    }
+
+    function renderEmployeeModal(origIdx) {
       if (!currentData || !currentData.rows[origIdx]) return;
       const row = currentData.rows[origIdx];
+      const normLemburRules = normalizeLemburRules(currentData.lemburRules);
+      const lemburRounding = Array.isArray(currentData.lemburRounding) ? currentData.lemburRounding : [];
 
       let hadirHari = 0;
       let totalSH = 0;
       let lemburHari = 0;
+      let lemburLppCount = 0;
+      let lemburLpsCount = 0;
+      let totalLemburAktual = 0;
+      let totalLemburJam = 0;
       let izinHari = 0;
       let sakitHari = 0;
       let alphaHari = 0;
@@ -1104,6 +1488,12 @@
       let cellCursor = 0;
 
       currentData.dayGroups.forEach(group => {
+        const hasDailySubCols = group.subCols.some(sc => {
+          const lbl = String(sc.label || '').trim().toUpperCase();
+          return lbl === 'CIN' || lbl === 'COT' || lbl === 'LPS' || lbl === 'LPP';
+        });
+        const isSummaryGroup = !hasDailySubCols && /total|rekap/i.test(String(group.title || ''));
+
         const dayVals = { LPP: '-', CIN: '-', COT: '-', SH: '-', LPS: '-', TL: '-' };
         group.subCols.forEach(sc => {
           const cellObj = row.cells[cellCursor] || { v: '' };
@@ -1112,12 +1502,17 @@
           cellCursor++;
         });
 
+        if (isSummaryGroup) return;
+
         const shRaw = dayVals.SH === '-' ? '' : dayVals.SH;
         const shUpper = shRaw.toUpperCase();
         const shNum = parseNumIndo(shRaw);
         const hasCheckInOrOut = isFilledValue(dayVals.CIN) || isFilledValue(dayVals.COT);
-        const hasLembur = isFilledValue(dayVals.LPS) || isFilledValue(dayVals.LPP);
+        const hasLpp = isFilledValue(dayVals.LPP);
+        const hasLps = isFilledValue(dayVals.LPS);
+        const hasLembur = hasLps || hasLpp;
         const tlNum = parseNumIndo(dayVals.TL);
+        const otInfo = calculateDailyOvertime(dayVals, normLemburRules, lemburRounding);
 
         let statusText = 'Libur / -';
         let statusClass = 'pill-lain';
@@ -1157,7 +1552,12 @@
 
         if (hasLembur) {
           lemburHari++;
+          if (hasLpp) lemburLppCount++;
+          if (hasLps) lemburLpsCount++;
         }
+
+        totalLemburAktual += otInfo.rawHours;
+        totalLemburJam += otInfo.totalPoints;
 
         if (tlNum !== null && tlNum > 0) {
           telatKali++;
@@ -1168,7 +1568,8 @@
           tanggal: group.title,
           statusText: statusText,
           statusClass: statusClass,
-          vals: dayVals
+          vals: dayVals,
+          otInfo: otInfo
         });
       });
 
@@ -1177,10 +1578,45 @@
       document.getElementById('modalEmpBagian').textContent = row.bagian || '-';
       document.getElementById('modalPeriodText').textContent = currentData.subtitle || '';
 
+      const inRoundChips = lemburRounding
+        .filter(r => r.type === 'IN')
+        .map(r => '<span class="lembur-round-chip">' + escapeHtml(r.minMinute + '-' + r.maxMinute + 'm: ' + r.pembulatan + ' (' + formatNumIndo(r.nilai) + ')') + '</span>')
+        .join('');
+      const outRoundChips = lemburRounding
+        .filter(r => r.type === 'OUT')
+        .map(r => '<span class="lembur-round-chip">' + escapeHtml(r.minMinute + '-' + r.maxMinute + 'm: ' + r.pembulatan + ' (' + formatNumIndo(r.nilai) + ')') + '</span>')
+        .join('');
+
+      let ruleInfoHtml = '';
+      if (normLemburRules.length > 0) {
+        ruleInfoHtml += '<div class="lembur-rule-bar"><span><strong>Rentang Pengali (DtJamLembur):</strong></span>'
+          + normLemburRules.map(r =>
+            '<span class="lembur-rule-chip">' + escapeHtml(r.rangeText) + ' (&times;' + escapeHtml(formatNumIndo(r.multiplier)) + ')</span>'
+          ).join('')
+          + '<span class="lembur-rule-chip" title="LPP dihitung s/d 08:00 memakai pengali baris pertama">LPP s/d 08:00 (&times;' + escapeHtml(formatNumIndo(normLemburRules[0].multiplier)) + ')</span>'
+          + '</div>';
+      } else {
+        ruleInfoHtml += '<div class="lembur-rule-bar" style="color:#b91c1c;">Data rentang jam pada sheet <strong>DtJamLembur</strong> kosong / belum terbaca</div>';
+      }
+
+      if (inRoundChips || outRoundChips) {
+        ruleInfoHtml += '<div class="lembur-rule-bar">'
+          + (inRoundChips ? ('<span><strong>Pembulatan IN (LPP):</strong></span>' + inRoundChips) : '')
+          + (inRoundChips && outRoundChips ? '<span style="margin:0 3px;color:#cbd5e1;">|</span>' : '')
+          + (outRoundChips ? ('<span><strong>Out (LPS):</strong></span>' + outRoundChips) : '')
+          + '</div>';
+      }
+
+      document.getElementById('modalLemburRuleInfo').innerHTML = ruleInfoHtml;
+
       const lainnyaEntries = Object.keys(lainnyaMap).map(k => k + ': ' + lainnyaMap[k]);
+      const lemburSubText = lemburHari > 0
+        ? (lemburHari + ' Hari \u2022 Aktual ' + formatNumIndo(totalLemburAktual) + ' jam')
+        : '0 Hari (LPS / LPP)';
+
       const cards = [
         { cls: 'hadir', label: 'Hadir', val: hadirHari + ' Hari', sub: 'Total SH: ' + formatNumIndo(totalSH) },
-        { cls: 'lembur', label: 'Lembur', val: lemburHari + ' Hari', sub: 'Berdasarkan LPS / LPP' },
+        { cls: 'lembur', label: 'Lembur', val: formatNumIndo(totalLemburJam) + ' Jam', sub: lemburSubText },
         { cls: 'izin', label: 'Izin (I)', val: izinHari + ' Hari', sub: cutiHari > 0 ? ('Cuti: ' + cutiHari + ' Hari') : 'Tidak masuk izin' },
         { cls: 'sakit', label: 'Sakit (S)', val: sakitHari + ' Hari', sub: 'Keterangan sakit' },
         { cls: 'alpha', label: 'Alpha (A)', val: alphaHari + ' Hari', sub: 'Tanpa keterangan' },
@@ -1204,23 +1640,85 @@
         + '</div>'
       ).join('');
 
-      document.getElementById('modalDailyBody').innerHTML = dailyDetails.map(d =>
-        '<tr>'
-        + '<td style="font-weight:600;">' + escapeHtml(d.tanggal) + '</td>'
-        + '<td><span class="status-pill ' + d.statusClass + '">' + escapeHtml(d.statusText) + '</span></td>'
-        + '<td>' + escapeHtml(d.vals.CIN) + '</td>'
-        + '<td>' + escapeHtml(d.vals.COT) + '</td>'
-        + '<td>' + escapeHtml(d.vals.SH) + '</td>'
-        + '<td>' + escapeHtml(d.vals.LPP) + '</td>'
-        + '<td>' + escapeHtml(d.vals.LPS) + '</td>'
-        + '<td>' + escapeHtml(d.vals.TL) + '</td>'
-        + '</tr>'
-      ).join('');
+      document.getElementById('modalDailyBody').innerHTML = dailyDetails.map(d => {
+        const hasOtEntry = d.otInfo.entries && d.otInfo.entries.length > 0;
+        const otPointsHtml = hasOtEntry
+          ? '<span class="ot-total-badge">' + escapeHtml(formatNumIndo(d.otInfo.totalPoints)) + ' Jam</span>'
+          : '-';
+        return '<tr>'
+          + '<td style="font-weight:600;">' + escapeHtml(d.tanggal) + '</td>'
+          + '<td><span class="status-pill ' + d.statusClass + '">' + escapeHtml(d.statusText) + '</span></td>'
+          + '<td>' + escapeHtml(d.vals.CIN) + '</td>'
+          + '<td>' + escapeHtml(d.vals.COT) + '</td>'
+          + '<td>' + escapeHtml(d.vals.SH) + '</td>'
+          + '<td>' + escapeHtml(d.vals.LPP) + '</td>'
+          + '<td>' + escapeHtml(d.vals.LPS) + '</td>'
+          + '<td class="col-ot-calc">' + renderOvertimeCalcHtml(d.otInfo) + '</td>'
+          + '<td>' + otPointsHtml + '</td>'
+          + '<td>' + escapeHtml(d.vals.TL) + '</td>'
+          + '</tr>';
+      }).join('');
 
+      document.getElementById('modalDailyFoot').innerHTML =
+        '<tr>'
+        + '<td>TOTAL REKAPITULASI</td>'
+        + '<td>' + escapeHtml(hadirHari + ' Hari Hadir') + '</td>'
+        + '<td>-</td>'
+        + '<td>-</td>'
+        + '<td>' + escapeHtml(formatNumIndo(totalSH)) + '</td>'
+        + '<td>' + (lemburLppCount > 0 ? escapeHtml(lemburLppCount + 'x') : '-') + '</td>'
+        + '<td>' + (lemburLpsCount > 0 ? escapeHtml(lemburLpsCount + 'x') : '-') + '</td>'
+        + '<td class="col-ot-calc">' + (totalLemburAktual > 0 ? escapeHtml('Total Aktual: ' + formatNumIndo(totalLemburAktual) + ' jam (' + lemburHari + ' hari)') : '-') + '</td>'
+        + '<td><span class="ot-total-badge">' + escapeHtml(formatNumIndo(totalLemburJam)) + ' Jam</span></td>'
+        + '<td>' + escapeHtml(formatNumIndo(telatMenit)) + '</td>'
+        + '</tr>';
+    }
+
+    function applyFreshLemburConfig(freshConfig) {
+      if (!freshConfig || freshConfig.error || !currentData) return;
+      const freshRules = Array.isArray(freshConfig.lemburRules) ? freshConfig.lemburRules : [];
+      const freshRounding = Array.isArray(freshConfig.lemburRounding) ? freshConfig.lemburRounding : [];
+      const changed = JSON.stringify(freshRules) !== JSON.stringify(currentData.lemburRules)
+        || JSON.stringify(freshRounding) !== JSON.stringify(currentData.lemburRounding);
+      if (changed) {
+        currentData.lemburRules = freshRules;
+        currentData.lemburRounding = freshRounding;
+        if (activeModalEmpIdx !== null) {
+          renderEmployeeModal(activeModalEmpIdx);
+        }
+      }
+    }
+
+    function openEmployeeModal(origIdx) {
+      if (!currentData || !currentData.rows[origIdx]) return;
+      activeModalEmpIdx = origIdx;
+      renderEmployeeModal(origIdx);
       document.getElementById('employeeModal').classList.remove('hidden');
+
+      // Sinkronkan aturan terbaru langsung dari sheet DtJamLembur setiap popup dibuka
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(applyFreshLemburConfig)
+          .getLemburConfig();
+      } else {
+        const paramsObj = { api: 'lembur', _t: String(Date.now()) };
+        const params = new URLSearchParams(paramsObj);
+        const separator = API_URL.indexOf('?') === -1 ? '?' : '&';
+        fetch(API_URL + separator + params.toString(), { method: 'GET', redirect: 'follow' })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .catch(function () {
+            return fetchJsonp(API_URL, paramsObj);
+          })
+          .then(applyFreshLemburConfig)
+          .catch(function () { /* abaikan gagal sinkronisasi latar belakang */ });
+      }
     }
 
     function closeEmployeeModal() {
+      activeModalEmpIdx = null;
       document.getElementById('employeeModal').classList.add('hidden');
     }
 
@@ -1295,7 +1793,7 @@
       }
 
       // Mode 2: Halaman Web Standalone (index.html dibuka langsung / di-hosting)
-      const paramsObj = { api: '1' };
+      const paramsObj = { api: '1', _t: String(Date.now()) };
       if (filterParams) {
         if (filterParams.bulan) paramsObj.bulan = filterParams.bulan;
         if (filterParams.tahun) paramsObj.tahun = filterParams.tahun;
